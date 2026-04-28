@@ -133,6 +133,24 @@ export function tui(input: {
     }
 
     const renderer = await createCliRenderer(rendererConfig(input.config))
+
+    // Restore terminal state on abnormal exit (crash, unhandled exception, etc.)
+    // when renderer.destroy() never gets called, leaving mouse tracking enabled.
+    process.on("exit", () => {
+      if (renderer.isDestroyed) return
+      process.stdout.write(
+        "\x1b[?1003l" + // disable any-event mouse tracking
+          "\x1b[?1002l" + // disable button-event mouse tracking
+          "\x1b[?1000l" + // disable normal mouse tracking
+          "\x1b[?1006l" + // disable SGR extended mouse mode
+          "\x1b[?1015l" + // disable URXVT extended mouse mode
+          "\x1b[<u" + // pop kitty keyboard mode
+          "\x1b[?1049l" + // leave alternate screen buffer
+          "\x1b[?25h", // show cursor
+      )
+      process.stdin.setRawMode?.(false)
+    })
+
     const mode = (await renderer.waitForThemeMode(1000)) ?? "dark"
 
     await render(() => {
